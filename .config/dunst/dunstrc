@@ -33,3 +33,7 @@
 [nm_applet]
     appname = NetworkManager Applet
     timeout = 5
+
+[bluetooth]
+    appname = blueman
+    timeout = 5

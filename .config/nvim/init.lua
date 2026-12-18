@@ -36,9 +36,9 @@ vim.pack.add({
 	"https://github.com/folke/lazydev.nvim", -- LuaLS for Neovim
 	"https://github.com/romus204/tree-sitter-manager.nvim", -- Tree-sitter
 	"https://github.com/nvim-telescope/telescope.nvim", -- Navigation
+	"https://github.com/nvim-telescope/telescope-fzf-native.nvim",
 	"https://github.com/nvim-lua/plenary.nvim",
 	"https://github.com/nvim-tree/nvim-web-devicons",
-	"https://github.com/nvim-telescope/telescope-fzf-native.nvim",
 	"https://github.com/m4xshen/hardtime.nvim",
 	"https://github.com/mrcjkb/rustaceanvim", -- Rust
 	"https://github.com/lewis6991/gitsigns.nvim", -- Git
@@ -53,7 +53,15 @@ vim.cmd("colorscheme kanagawa")
 -- Auto-completion
 local cmp = require("blink.cmp")
 cmp.build():pwait()
-cmp.setup({ signature = { enabled = true } })
+cmp.setup({
+	completion = {
+		documentation = { auto_show = true },
+	},
+	signature = {
+		enabled = true,
+		trigger = { show_on_accept = true, show_on_insert = true, show_on_keyword = true },
+	},
+})
 
 -- Formatters, Linters, LSPs
 local langs = {
@@ -63,7 +71,7 @@ local langs = {
 	hcl = { lsp = "terraformls", formatters = { "terraform_fmt" } },
 	html = { lsp = "html", formatters = { "prettierd" } },
 	hypr = { lsp = "hyprls" },
-	java = { lsp = "jdtls", formatters = { "google-java-format" } },
+	-- java = { lsp = "jdtls", formatters = { "google-java-format" } },
 	javascript = { lsp = "prettierd", formatters = { "prettierd" } },
 	jinja = { lsp = "jinja_lsp", formatters = { "djlint" } },
 	json = { lsp = "jsonls", formatters = { "prettier" } },
@@ -129,7 +137,15 @@ require("tree-sitter-manager").setup({
 })
 
 -- Navigation
-require("telescope").setup({ extensions = { fzf = {} } })
+require("telescope").setup({
+	defaults = {
+		wrap_results = true,
+	},
+	extensions = { fzf = {} },
+})
+vim.fn.jobstart("make", {
+	cwd = vim.fn.stdpath("data") .. "/site/pack/core/opt/telescope-fzf-native.nvim",
+})
 require("telescope").load_extension("fzf")
 local builtin = require("telescope.builtin")
 vim.keymap.set("n", "<leader>/", builtin.current_buffer_fuzzy_find, { desc = "Telescope: Current buffer fuzzy find" })
@@ -146,8 +162,12 @@ vim.keymap.set("n", "<leader>fb", builtin.buffers, { desc = "Telescope: Buffers"
 vim.keymap.set("n", "<leader>fh", builtin.help_tags, { desc = "Telescope: Help tags" })
 vim.keymap.set("n", "<leader>fm", builtin.man_pages, { desc = "Telescope: Man pages" })
 vim.keymap.set("n", "<leader>gs", builtin.git_status, { desc = "Telescope: Git status" })
+vim.keymap.set("n", "<leader>qf", builtin.quickfix, { desc = "Telescope: Quickfix" })
+vim.keymap.set("n", "<leader>lr", builtin.lsp_references, { desc = "Telescope: LSP references" })
 
 require("hardtime").setup()
+
+vim.keymap.set("n", "grd", vim.lsp.buf.definition, { desc = "vim.lsp.buf.definition()" })
 
 -- Git
 require("gitsigns").setup({
@@ -187,6 +207,7 @@ require("gitsigns").setup({
 		map("v", "<leader>hs", function()
 			gitsigns.stage_hunk({ vim.fn.line("'<"), vim.fn.line("'>") })
 		end, { desc = "Gitsigns: Stage selected lines" })
+		map("n", "<leader>hr", gitsigns.reset_hunk, { desc = "Gitsigns: Reset hunk" })
 		-- Toggles
 		map("n", "<leader>wd", gitsigns.toggle_word_diff, { desc = "Gitsigns: Toggle word diff" })
 	end,
@@ -197,6 +218,19 @@ vim.g.rustaceanvim = {
 	tools = {
 		float_win_config = {
 			auto_focus = true,
+		},
+	},
+	server = {
+		default_settings = {
+			["rust-analyzer"] = {
+				workspace = {
+					symbol = {
+						search = {
+							limit = 1024,
+						},
+					},
+				},
+			},
 		},
 	},
 }

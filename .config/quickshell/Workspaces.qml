@@ -1,11 +1,13 @@
+import QtQuick
+import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Widgets
-import QtQuick
 
 Row {
     id: root
 
-    required property var screen
+    required property ShellScreen screen
+    readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
 
     spacing: Theme.space(2)
 
@@ -13,9 +15,10 @@ Row {
         model: Hyprland.workspaces
 
         delegate: WrapperRectangle {
-            required property var modelData
+            id: workspaceButton
+            required property HyprlandWorkspace modelData
 
-            visible: modelData.monitor && root.screen && modelData.monitor.name === root.screen.name
+            visible: root.monitor !== null && modelData.monitor === root.monitor
 
             color: modelData.active ? Theme.background : "transparent"
             border.color: mouseArea.containsMouse ? Theme.ring : modelData.active ? Theme.border : "transparent"
@@ -23,7 +26,7 @@ Row {
             radius: Theme.radius
 
             Text {
-                text: modelData.id
+                text: workspaceButton.modelData.id
 
                 color: Theme.foreground
                 font.pixelSize: Theme.fontSize
@@ -34,7 +37,7 @@ Row {
 
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: modelData.activate()
+                    onClicked: workspaceButton.modelData.activate()
                 }
             }
         }

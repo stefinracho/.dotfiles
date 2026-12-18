@@ -3,15 +3,10 @@ import Quickshell
 import Quickshell.Services.UPower
 import Quickshell.Widgets
 
-WrapperRectangle {
+BarWidget {
     readonly property UPowerDevice battery: UPower.displayDevice
 
     visible: battery.ready && battery.isPresent
-
-    border.color: Theme.border
-    border.width: 1
-    color: Theme.background
-    radius: Theme.radius
 
     Row {
         padding: Theme.space(2)
@@ -24,7 +19,7 @@ WrapperRectangle {
         }
 
         Text {
-            text: `${battery.percentage * 100}%`
+            text: `${Math.round(battery.percentage * 100)}%`
             color: Theme.foreground
             font.pixelSize: Theme.fontSize
         }

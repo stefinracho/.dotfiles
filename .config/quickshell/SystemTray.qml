@@ -1,40 +1,37 @@
-import Quickshell
-import Quickshell.Services.SystemTray
-import Quickshell.Widgets
 import QtQuick
+import Quickshell
+import Quickshell.Services.SystemTray as Tray
+import Quickshell.Widgets
 
-WrapperRectangle {
-    color: Theme.background
-    border.color: Theme.border
-    border.width: 1
-    radius: Theme.radius
-
+BarWidget {
     Row {
         padding: Theme.space(2)
         spacing: Theme.space(2)
 
         Repeater {
-            model: SystemTray.items
+            model: Tray.SystemTray.items
 
             delegate: MouseArea {
                 id: trayItem
 
-                required property SystemTrayItem modelData
+                required property Tray.SystemTrayItem modelData
 
                 implicitWidth: Theme.iconSize
                 implicitHeight: Theme.iconSize
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
 
                 onClicked: event => {
-                    if (event.button === Qt.LeftButton)
-                        trayItem.modelData.activate();
-                    else if (event.button === Qt.RightButton)
+                    const item = trayItem.modelData;
+
+                    if (event.button === Qt.LeftButton && !item.onlyMenu)
+                        item.activate();
+                    else if (item.hasMenu)
                         menuAnchor.open();
                 }
 
                 IconImage {
                     anchors.fill: parent
-                    source: parent.modelData.icon
+                    source: trayItem.modelData.icon
                 }
 
                 QsMenuAnchor {

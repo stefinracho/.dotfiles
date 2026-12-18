@@ -1,9 +1,10 @@
-singleton Theme 1.0 Theme.qml
 Bar 1.0 Bar.qml
+BarWidget 1.0 BarWidget.qml
 Battery 1.0 Battery.qml
 singleton BarState 1.0 BarState.qml
 DateTime 1.0 DateTime.qml
 SystemTray 1.0 SystemTray.qml
+singleton Theme 1.0 Theme.qml
 TimeTracker 1.0 TimeTracker.qml
 singleton TimeTrackerService 1.0 TimeTrackerService.qml
 WindowTitle 1.0 WindowTitle.qml

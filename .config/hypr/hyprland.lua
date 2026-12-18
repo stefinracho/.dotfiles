@@ -14,9 +14,9 @@ local NOTIF <const> = "dunst"
 local VPN <const> = "protonvpn-app"
 local TERM <const> = "ghostty"
 
-local OPAQUE_OPACITY <const> = 1.0
-local ACTIVE_OPACITY <const> = 0.95
-local INACTIVE_OPACITY <const> = 0.85
+local OPACITY_OPAQUE <const> = 1.0
+local OPACITY_ACTIVE <const> = 0.95
+local OPACITY_INACTIVE <const> = 0.85
 
 local GAPS_OUT <const> = 8
 local GAPS_IN <const> = 4
@@ -32,21 +32,14 @@ local MAIN_MOD <const> = "SUPER"
 local function reload_services()
 	hl.dispatch(hl.dsp.exec_cmd("systemctl --user restart hyprpaper.service"))
 	hl.dispatch(hl.dsp.exec_cmd("dunstctl reload"))
-	hl.dispatch(hl.dsp.exec_cmd("killall " .. BAR .. " " .. MENU))
+	hl.dispatch(hl.dsp.exec_cmd("killall " .. BAR .. " " .. MENU .. " " .. VPN))
 	hl.dispatch(hl.dsp.exec_cmd(LAUNCH_APP .. BAR .. " -d"))
 	hl.dispatch(hl.dsp.exec_cmd(LAUNCH_APP .. MENU .. " -d"))
+	hl.dispatch(hl.dsp.exec_cmd(LAUNCH_APP .. VPN .. " --start-minimized"))
 	hl.notification.create({ text = "Reloaded services", timeout = 5000, icon = "info" })
 end
 
-local function dismiss_hl_notifs()
-	local notifs = hl.notification.get()
-	for _, notif in pairs(notifs) do
-		notif.dismiss(notif)
-	end
-end
-
 local function mon_status_notif()
-	dismiss_hl_notifs()
 	hl.timer(function() -- HACK
 		local monitors = hl.get_monitors({ all = true })
 		for _, monitor in ipairs(monitors) do
@@ -82,23 +75,29 @@ local mons = {
 		mode = "3840x2160@60",
 		scales = { 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 3.3333332538604736, 4.0, 5.0 },
 	},
+	mon3 = {
+		output = "desc:BOE NE135A1M-NY1",
+		mode = "highres@highrr",
+		scales = { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0 },
+	},
 }
 hl.monitor({
 	output = mons.mon1.output,
 	mode = mons.mon1.mode,
-	scale = mons.mon1.scales[3], -- 1.0
+	scale = mons.mon1.scales[3],
 })
 hl.monitor({
 	output = mons.mon2.output,
 	mode = mons.mon2.mode,
 	position = "0x0",
-	scale = mons.mon2.scales[6], -- 3.0
+	scale = mons.mon2.scales[6],
 	bitdepth = 10,
 })
-hl.monitor({ -- Laptop
-	output = "eDP-1",
-	mode = "highres@highrr",
-	scale = 1.5,
+hl.monitor({
+	output = mons.mon3.output,
+	mode = mons.mon3.mode,
+	scale = mons.mon3.scales[5],
+	vrr = true,
 })
 hl.monitor({ -- Catchall
 	output = "",
@@ -140,8 +139,8 @@ hl.config({
 	},
 	decoration = {
 		rounding = ROUNDING,
-		active_opacity = ACTIVE_OPACITY,
-		inactive_opacity = INACTIVE_OPACITY,
+		active_opacity = OPACITY_ACTIVE,
+		inactive_opacity = OPACITY_INACTIVE,
 	},
 	input = {
 		touchpad = {
@@ -190,23 +189,17 @@ hl.bind(
 	{ description = "(R)eload " .. NOTIF .. ", " .. MENU .. ", and other services" }
 )
 
-local is_opaque = false
-hl.bind(MAIN_MOD .. " + O", function()
-	hl.config({
-		decoration = {
-			shadow = { enabled = is_opaque },
-			blur = { enabled = is_opaque },
-			active_opacity = is_opaque and ACTIVE_OPACITY or OPAQUE_OPACITY,
-			inactive_opacity = is_opaque and INACTIVE_OPACITY or OPAQUE_OPACITY,
-		},
-	})
-	is_opaque = not is_opaque
-end, { description = "(O)pacity, and draw as little power as possible" })
-
 -- Track Time
-hl.bind(
-	MAIN_MOD .. " + SHIFT + T",
-	hl.dsp.exec_cmd([[
+local submap_time
+hl.bind(MAIN_MOD .. " + ALT + T", function()
+	submap_time = hl.notification.create({ text = "Submap: Time", icon = "info", timeout = 500 })
+	submap_time:pause()
+	hl.dispatch(hl.dsp.submap("time"))
+end, { description = "(T)rack Time: Submap toggle" })
+hl.define_submap("time", function()
+	hl.bind(
+		"S",
+		hl.dsp.exec_cmd([[
             tags_all=()
             tags_all_count=$(timew get dom.tags.count)
             for ((i = 1; i <= tags_all_count; i++)); do
@@ -220,11 +213,11 @@ hl.bind(
             quickshell ipc call timetracker refresh
             msg="Started tracking $chosen_tag_all"
             dunstify Timewarrior "$msg" --app-name time_track -u low --stack-tag time_track_tag_start]]),
-	{ description = "Track (T)ime: Start" }
-)
-hl.bind(
-	MAIN_MOD .. " + SHIFT + CTRL + T",
-	hl.dsp.exec_cmd([[
+		{ description = "Track Time: (S)tart" }
+	)
+	hl.bind(
+		"SHIFT + S",
+		hl.dsp.exec_cmd([[
             tags_active=()
             tags_active_count=$(timew get dom.active.tags.count)
             for ((i = 1; i <= tags_active_count; i++)); do
@@ -240,21 +233,21 @@ hl.bind(
             today_total=$(timew summary "$chosen_tag_active" | tail -2 | head -1 | awk "{print $NF}" | xargs)
             msg="Stopped tracking ${chosen_tag_active}\n\nInterval: ${interval_duration}\nToday: ${today_total}"
             dunstify Timewarrior "$msg" --app-name time_track -u low --stack-tag time_track_tag_stop]]),
-	{ description = "Track (T)ime: Stop" }
-)
-hl.bind(
-	MAIN_MOD .. " + SHIFT + ALT + T",
-	hl.dsp.exec_cmd([[
+		{ description = "Track Time: (S)top" }
+	)
+	hl.bind(
+		"A",
+		hl.dsp.exec_cmd([[
             active_duration=$(timew get dom.active.duration | sed 's/.*T//')
             [ -z "$active_duration" ] && exit 0
             active_tags=$(timew get dom.active.tags)
             msg="${active_tags} duration: ${active_duration}"
             dunstify Timewarrior "$msg" --app-name time_track -u low --stack-tag time_track_tag_duration]]),
-	{ description = "Track (T)ime: Active Duration" }
-)
-hl.bind(
-	MAIN_MOD .. " + SHIFT + CTRL + ALT + T",
-	hl.dsp.exec_cmd([=[
+		{ description = "Track Time: (A)ctive Duration" }
+	)
+	hl.bind(
+		"Y",
+		hl.dsp.exec_cmd([=[
             tags_all=()
             tags_all_count=$(timew get dom.tags.count)
             for ((i = 1; i <= tags_all_count; i++)); do
@@ -268,18 +261,27 @@ hl.bind(
                 msg+="${tag}: ${tag_total}\n"
             done
             dunstify Timewarrior "$msg" --app-name time_track -u low --stack-tag time_track_tag_summary]=]),
-	{ description = "Track (T)ime: Summary" }
-)
+		{ description = "Track Time: Summar(Y)" }
+	)
+	hl.bind(MAIN_MOD .. " + ALT + T", function()
+		hl.dispatch(hl.dsp.submap("reset"))
+		submap_time:resume()
+	end, { description = "(T)rack Time: Submap toggle" })
+end)
 
 -- Notifications
-hl.bind(
-	MAIN_MOD .. " + SHIFT + N",
-	hl.dsp.exec_cmd("dunstctl close"),
-	{ description = "(N)otification: Close topmost notification" }
-)
-hl.bind(
-	MAIN_MOD .. " + SHIFT + CTRL + N",
-	hl.dsp.exec_cmd([[
+local submap_notif
+hl.bind(MAIN_MOD .. " + ALT + N", function()
+	submap_notif = hl.notification.create({ text = "Submap: Notification", icon = "info", timeout = 500 })
+	submap_notif:pause()
+	hl.dispatch(hl.dsp.submap("notification"))
+end, { description = "(N)otification: Submap toggle" })
+hl.define_submap("notification", function()
+	hl.bind("Escape", hl.dsp.exec_cmd("dunstctl close"), { description = "Notification: Close topmost notification" })
+
+	hl.bind(
+		"H",
+		hl.dsp.exec_cmd([[
         NOTIF=$(dunstctl history | \
             jq -r '.data[0][] | "\(.id.data)| \(.summary.data) \(.body.data | gsub("\n"; " "))"' | \
             column -t -s '|' | \
@@ -288,50 +290,70 @@ hl.bind(
         NOTIF_ID=$(echo "$NOTIF" | awk '{print $1}')
         dunstctl history-pop "$NOTIF_ID"
     ]]),
-	{ description = "(N)otification: History" }
-)
-hl.bind(MAIN_MOD .. " + A", hl.dsp.exec_cmd("dunstctl context"), { description = "Notification: Take (A)ction" })
+		{ description = "Notification: (H)istory" }
+	)
+
+	hl.bind("A", hl.dsp.exec_cmd("dunstctl context"), { description = "Notification: Take (A)ction" })
+
+	hl.bind(MAIN_MOD .. " + ALT + N", function()
+		hl.dispatch(hl.dsp.submap("reset"))
+		submap_notif:resume()
+	end, { description = "(N)otification: Submap toggle" })
+end)
 
 -- Monitors
+local submap_mon
 local disabled_mon_1 = false
 local disabled_mon_2 = false
 hl.bind(MAIN_MOD .. " + ALT + M", function()
-	if not disabled_mon_1 and not disabled_mon_2 then -- both -> output_mon_1
-		hl.monitor({
-			output = mons.mon2.output,
-			disabled = true,
-		})
-		disabled_mon_2 = true
-	elseif disabled_mon_2 then -- output_mon_1 -> output_mon_2
-		hl.monitor({
-			output = mons.mon2.output,
-			disabled = false,
-		})
-		hl.timer(function() -- HACK
-			local workspaces = hl.get_workspaces()
-			for _, workspace in ipairs(workspaces) do
-				hl.dispatch(hl.dsp.workspace.move({ workspace = workspace.id, monitor = mons.mon2.output }))
-			end
-		end, { timeout = 1000, type = "oneshot" })
-		hl.monitor({
-			output = mons.mon1.output,
-			disabled = true,
-		})
-		disabled_mon_2 = false
-		disabled_mon_1 = true
-	elseif disabled_mon_1 then -- output_mon_2 -> both
-		hl.monitor({
-			output = mons.mon1.output,
-			disabled = false,
-		})
-		disabled_mon_1 = false
-	end
+	submap_mon = hl.notification.create({ text = "Submap: Monitor", icon = "info", timeout = 500 })
+	submap_mon:pause()
+	hl.dispatch(hl.dsp.submap("monitor"))
+end, { locked = true, description = "(M)onitor: Submap toggle" })
+hl.define_submap("monitor", function()
+	hl.bind("Tab", function()
+		if not disabled_mon_1 and not disabled_mon_2 then -- both -> output_mon_1
+			hl.monitor({
+				output = mons.mon2.output,
+				disabled = true,
+			})
+			disabled_mon_2 = true
+		elseif disabled_mon_2 then -- output_mon_1 -> output_mon_2
+			hl.monitor({
+				output = mons.mon2.output,
+				disabled = false,
+			})
+			hl.timer(function() -- HACK
+				local workspaces = hl.get_workspaces()
+				for _, workspace in ipairs(workspaces) do
+					hl.dispatch(hl.dsp.workspace.move({ workspace = workspace.id, monitor = mons.mon2.output }))
+				end
+			end, { timeout = 1000, type = "oneshot" })
+			hl.monitor({
+				output = mons.mon1.output,
+				disabled = true,
+			})
+			disabled_mon_2 = false
+			disabled_mon_1 = true
+		elseif disabled_mon_1 then -- output_mon_2 -> both
+			hl.monitor({
+				output = mons.mon1.output,
+				disabled = false,
+			})
+			disabled_mon_1 = false
+		end
 
-	reload_services()
-	mon_status_notif()
-end, { locked = true, description = "Cycle (M)onitors" })
+		reload_services()
+		mon_status_notif()
+	end, { locked = true, description = "Cycle Monitors" })
 
-hl.bind(MAIN_MOD .. " + SHIFT + ALT + M", mon_status_notif, { description = "(M)onitor status notification" })
+	hl.bind("S", mon_status_notif, { description = "Monitor (S)tatus notification" })
+
+	hl.bind(MAIN_MOD .. " + ALT + M", function()
+		hl.dispatch(hl.dsp.submap("reset"))
+		submap_mon:resume()
+	end, { description = "(M)onitor: Submap toggle" })
+end)
 
 -- Layouts
 hl.bind(MAIN_MOD .. "+ ALT + L", function()
@@ -468,43 +490,79 @@ hl.bind(MAIN_MOD .. " + SHIFT + P", function()
 	hl.dispatch(hl.dsp.window.pin())
 end, { description = "(P)in window (float first)" })
 
-local is_gapped = true
-hl.bind(MAIN_MOD .. " + ALT + G", function()
-	hl.config({
-		general = {
-			gaps_out = {
-				top = is_gapped and GAPS_ZERO or GAPS_OUT,
-				right = is_gapped and GAPS_ZERO or GAPS_OUT,
-				bottom = is_gapped and GAPS_ZERO or GAPS_OUT,
-				left = is_gapped and GAPS_ZERO or GAPS_OUT,
+-- Hyprland Configuration
+local submap_hypr
+hl.bind(MAIN_MOD .. " + ALT + H", function()
+	submap_hypr = hl.notification.create({ text = "Submap: Hyprland Configuration", icon = "info", timeout = 500 })
+	submap_hypr:pause()
+	hl.dispatch(hl.dsp.submap("hypr"))
+end, { description = "(H)ypr config: Submap toggle" })
+hl.define_submap("hypr", function()
+	local is_animated = true
+	hl.bind("A", function()
+		hl.config({
+			animations = {
+				enabled = not is_animated,
 			},
-			gaps_in = {
-				top = is_gapped and GAPS_ZERO or GAPS_IN,
-				right = is_gapped and GAPS_ZERO or GAPS_IN,
-				bottom = is_gapped and GAPS_ZERO or GAPS_IN,
-				left = is_gapped and GAPS_ZERO or GAPS_IN,
+		})
+		is_animated = not is_animated
+		hl.notification.create({ text = "Animations: " .. tostring(is_animated), icon = "info", timeout = 5000 })
+	end, { description = "Hypr config: (A)nimations" })
+
+	local is_opaque = false
+	hl.bind("O", function()
+		hl.config({
+			decoration = {
+				shadow = { enabled = is_opaque },
+				blur = { enabled = is_opaque },
+				active_opacity = is_opaque and OPACITY_ACTIVE or OPACITY_OPAQUE,
+				inactive_opacity = is_opaque and OPACITY_INACTIVE or OPACITY_OPAQUE,
 			},
-		},
-		decoration = {
-			rounding = is_gapped and 0 or ROUNDING,
-		},
-	})
-	is_gapped = not is_gapped
-end, { description = "(G)ap windows" })
+		})
+		is_opaque = not is_opaque
+	end, { description = "Hypr config: (O)pacity, draw little power" })
 
--- Bar
-hl.bind(MAIN_MOD .. " + ALT + B", hl.dsp.exec_cmd("quickshell ipc call bar toggle"), { description = "(B)ar" })
+	local is_gapped = true
+	hl.bind("G", function()
+		hl.config({
+			general = {
+				gaps_out = {
+					top = is_gapped and GAPS_ZERO or GAPS_OUT,
+					right = is_gapped and GAPS_ZERO or GAPS_OUT,
+					bottom = is_gapped and GAPS_ZERO or GAPS_OUT,
+					left = is_gapped and GAPS_ZERO or GAPS_OUT,
+				},
+				gaps_in = {
+					top = is_gapped and GAPS_ZERO or GAPS_IN,
+					right = is_gapped and GAPS_ZERO or GAPS_IN,
+					bottom = is_gapped and GAPS_ZERO or GAPS_IN,
+					left = is_gapped and GAPS_ZERO or GAPS_IN,
+				},
+			},
+			decoration = {
+				rounding = is_gapped and 0 or ROUNDING,
+			},
+		})
+		is_gapped = not is_gapped
+	end, { description = "Hypr config: (G)ap windows" })
 
--- Border
-local border = true
-hl.bind(MAIN_MOD .. " + CTRL + B", function()
-	hl.config({
-		general = {
-			border_size = border and 0 or 1,
-		},
-	})
-	border = not border
-end, { description = "(B)order" })
+	hl.bind("B", hl.dsp.exec_cmd("quickshell ipc call bar toggle"), { description = "Hypr config: (B)ar" })
+
+	local border = true
+	hl.bind("ALT + B", function()
+		hl.config({
+			general = {
+				border_size = border and 0 or 1,
+			},
+		})
+		border = not border
+	end, { description = "Hypr config: (B)order" })
+
+	hl.bind(MAIN_MOD .. " + ALT + H", function()
+		hl.dispatch(hl.dsp.submap("reset"))
+		submap_hypr:resume()
+	end, { description = "(H)ypr config: Submap toggle" })
+end)
 
 -- Volume
 local vol_cmd_template = [[
@@ -637,10 +695,15 @@ local function scale(sign)
 		set_scale(mons.mon1)
 	elseif mons.mon2.output == "desc:" .. active_mon.description then
 		set_scale(mons.mon2)
+	elseif mons.mon3.output == "desc:" .. active_mon.description then
+		set_scale(mons.mon3)
 	end
 
 	hl.timer(function() -- HACK
-		dismiss_hl_notifs()
+		local notifs = hl.notification.get()
+		for _, notif in pairs(notifs) do
+			notif:dismiss()
+		end
 
 		hl.notification.create({
 			text = "Scale: " .. string.format("%.2f", hl.get_active_monitor().scale),
@@ -703,11 +766,14 @@ hl.window_rule({
 	workspace = "3 silent",
 })
 hl.window_rule({
-	match = { initial_class = ".*" .. DICT .. ".*" },
+	match = { class = ".*" .. DICT .. ".*" },
 	float = true,
 })
 hl.window_rule({
-	name = "suppress-maximize-events",
+	match = { class = "blueman-manager" },
+	float = true,
+})
+hl.window_rule({
 	match = { class = ".*" },
 	suppress_event = "maximize",
 })

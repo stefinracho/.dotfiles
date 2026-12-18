@@ -1,14 +1,8 @@
-import Quickshell
-import Quickshell.Widgets
 import QtQuick
+import Quickshell
 
-WrapperRectangle {
+BarWidget {
     id: dateTime
-
-    border.color: Theme.border
-    border.width: 1
-    color: Theme.background
-    radius: Theme.radius
 
     SystemClock {
         id: clock

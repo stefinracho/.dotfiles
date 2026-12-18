@@ -1,19 +1,30 @@
 import QtQuick
+import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Widgets
 
-WrapperRectangle {
-    property int maxTitleWidth: 300
+BarWidget {
+    id: root
 
-    border.color: Theme.border
-    border.width: 1
-    color: Theme.background
-    radius: Theme.radius
+    required property ShellScreen screen
+    readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
+    readonly property HyprlandWorkspace workspace: monitor?.activeWorkspace
+    readonly property string windowTitle: {
+        const address = workspace?.lastIpcObject.lastwindow;
+        if (!address || address === "0x0") {
+            return "";
+        }
+
+        const window = workspace.toplevels.values.find(w => w.address === address);
+        return window?.title ?? workspace.lastIpcObject.lastwindowtitle ?? "";
+    }
+
+    visible: windowTitle.length > 0
+
+    property int maxTitleWidth
     width: Math.min(implicitWidth, maxTitleWidth)
 
     Text {
-        text: Hyprland.activeToplevel ? Hyprland.activeToplevel.title : ""
-
+        text: root.windowTitle
         color: Theme.foreground
         elide: Text.ElideRight
         font.pixelSize: Theme.fontSize

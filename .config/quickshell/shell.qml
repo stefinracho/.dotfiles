@@ -1,6 +1,7 @@
 //@ pragma UseQApplication
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 
 Scope {
     id: root
@@ -9,7 +10,7 @@ Scope {
         model: Quickshell.screens
 
         PanelWindow {
-            required property var modelData
+            required property ShellScreen modelData
             screen: modelData
 
             color: "transparent"
@@ -31,6 +32,16 @@ Scope {
             Bar {
                 id: bar
                 screen: modelData
+            }
+        }
+    }
+
+    Connections {
+        target: Hyprland
+
+        function onRawEvent(event) {
+            if (event.name === "activewindowv2") {
+                Hyprland.refreshWorkspaces();
             }
         }
     }
